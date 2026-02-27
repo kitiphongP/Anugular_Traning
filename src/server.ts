@@ -12,17 +12,67 @@ const browserDistFolder = join(import.meta.dirname, '../browser');
 const app = express();
 const angularApp = new AngularNodeAppEngine();
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
+app.get('/api/github/languages', async (req, res) => {
+  const username = String(req.query['username'] ?? '').trim();
+
+  if (!username) {
+    res.status(400).json({ message: 'username is required' });
+    return;
+  }
+
+  try {
+    const userResponse = await fetch(`https://api.github.com/users/${username}`);
+
+    if (!userResponse.ok) {
+      res.status(userResponse.status).json({ message: 'failed to load github user' });
+      return;
+    }
+
+    const reposResponse = await fetch(
+      `https://api.github.com/users/${username}/repos?per_page=100&sort=updated`,
+    );
+
+    if (!reposResponse.ok) {
+      res.status(reposResponse.status).json({ message: 'failed to load github repositories' });
+      return;
+    }
+
+    const user = (await userResponse.json()) as {
+      login: string;
+      name: string | null;
+      email: string | null;
+      updated_at: string;
+    };
+
+    const repos = (await reposResponse.json()) as Array<{
+      name: string;
+      language: string | null;
+    }>;
+
+    const languages = repos.reduce<Record<string, number>>((acc, repo) => {
+      if (!repo.language) {
+        return acc;
+      }
+
+      acc[repo.language] = (acc[repo.language] ?? 0) + 1;
+      return acc;
+    }, {});
+
+    res.json({
+      username: user.login,
+      name: user.name ?? '',
+      email: user.email ?? '',
+      repos: repos.map((repo) => ({
+        name: repo.name,
+        language: repo.language ?? 'Unknown',
+      })),
+      languages,
+      updated_at: user.updated_at,
+    });
+  } catch {
+    res.status(500).json({ message: 'internal server error' });
+  }
+});
 
 /**
  * Serve static files from /browser
@@ -41,9 +91,7 @@ app.use(
 app.use((req, res, next) => {
   angularApp
     .handle(req)
-    .then((response) =>
-      response ? writeResponseToNodeResponse(response, res) : next(),
-    )
+    .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
     .catch(next);
 });
 
