@@ -1,12 +1,13 @@
 import { Component, signal } from '@angular/core';
 
+import { routes } from './app.routes';
+import { MainComponent } from "./features/pages/main.component";
+
 @Component({
   selector: 'app-root',
-  imports: [],
+  imports: [MainComponent],
   template: `
-    <div class="app bg-gray-900 h-screen flex items-center justify-center">
-      <h1 class="text-4xl text-white font-bold">Hello Angular!</h1>
-    </div>
+    <app-main></app-main>
   `
 })
 export class App {
